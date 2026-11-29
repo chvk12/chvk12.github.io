@@ -1,11 +1,18 @@
 import { MODES, ModeStateMachine } from "./stateMachine.js";
 import { AttitudePidController } from "./gncController.js";
 
+function normalizeAngleDeg(deg) {
+  let wrapped = deg % 360;
+  if (wrapped > 180) wrapped -= 360;
+  if (wrapped < -180) wrapped += 360;
+  return wrapped;
+}
+
 export class SpacecraftFswEngine {
   constructor({ dt = 0.02, maxSafeRate = 85 } = {}) {
     this.dt = dt;
     this.maxSafeRate = maxSafeRate;
-    this.bootDurationTicks = 25; // 50Hz 기준 0.5초
+    this.bootDurationTicks = 25;
 
     this.sm = new ModeStateMachine(MODES.BOOT);
     this.pid = new AttitudePidController();
@@ -16,8 +23,12 @@ export class SpacecraftFswEngine {
     this.rateDegPerSec = 0;
     this.targetAngleDeg = 45;
     this.thrusterCmd = 0;
-    this.inertiaGain = 70; // 각가속도 스케일
-    this.damping = 0.8;    // 자연 감쇠
+
+    // 기체 동역학 및 데드밴드 파라미터
+    this.inertiaGain = 60;
+    this.damping = 0.9;
+    this.angleDeadbandDeg = 0.5;
+    this.rateDeadbandDegPerSec = 0.8;
   }
 
   commandSetTarget(deg, events) {
@@ -77,17 +88,19 @@ export class SpacecraftFswEngine {
       events
     );
 
+    const activeTarget = this.sm.mode === MODES.NOMINAL ? this.targetAngleDeg : 0;
+    const angleError = normalizeAngleDeg(activeTarget - this.angleDeg);
+
     if (this.sm.mode === MODES.NOMINAL) {
       this.thrusterCmd = this.pid.compute({
-        targetAngleDeg: this.targetAngleDeg,
+        targetAngleDeg: this.angleDeg + angleError,
         currentAngleDeg: this.angleDeg,
         currentRateDegPerSec: this.rateDegPerSec,
         dt: this.dt,
       });
     } else if (this.sm.mode === MODES.SAFE || this.sm.mode === MODES.FAULT) {
-      // SAFE / FAULT 모드: 회전 감쇠 및 0도 자세 안정화 우선
       this.thrusterCmd = this.pid.compute({
-        targetAngleDeg: 0,
+        targetAngleDeg: this.angleDeg + angleError,
         currentAngleDeg: this.angleDeg,
         currentRateDegPerSec: this.rateDegPerSec,
         dt: this.dt,
@@ -96,15 +109,20 @@ export class SpacecraftFswEngine {
       this.thrusterCmd = 0;
     }
 
-    // 가상 물리 모델(Plant) 적분
+    // 목표 각도 및 각속도가 허용 오차 내에 진입하면 미세 왕복 추력 차단
+    if (
+      (this.sm.mode === MODES.NOMINAL || this.sm.mode === MODES.SAFE) &&
+      Math.abs(angleError) <= this.angleDeadbandDeg &&
+      Math.abs(this.rateDegPerSec) <= this.rateDeadbandDegPerSec
+    ) {
+      this.thrusterCmd = 0;
+      this.pid.resetIntegral();
+    }
+
     const angularAccel =
       this.thrusterCmd * this.inertiaGain - this.rateDegPerSec * this.damping;
     this.rateDegPerSec += angularAccel * this.dt;
-    this.angleDeg += this.rateDegPerSec * this.dt;
-
-    // 각도 범위 정규화 (-180 ~ 180)
-    if (this.angleDeg > 180) this.angleDeg -= 360;
-    if (this.angleDeg < -180) this.angleDeg += 360;
+    this.angleDeg = normalizeAngleDeg(this.angleDeg + this.rateDegPerSec * this.dt);
 
     return {
       telemetry: {
@@ -112,7 +130,7 @@ export class SpacecraftFswEngine {
         mode: this.sm.mode,
         angleDeg: this.angleDeg,
         rateDegPerSec: this.rateDegPerSec,
-        targetAngleDeg: this.sm.mode === MODES.NOMINAL ? this.targetAngleDeg : 0,
+        targetAngleDeg: activeTarget,
         thrusterCmd: this.thrusterCmd,
       },
       events,
