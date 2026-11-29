@@ -65,6 +65,16 @@
 
 ---
 
+## 우주선 자세 제어 OS 프로토타입
+
+<iframe
+  src="./fsw-sim/"
+  title="Spacecraft FSW Prototype"
+  style="width: 100%; min-height: 680px; border: 1px solid #334155; border-radius: 10px; background: #0f172a;"
+  loading="lazy">
+</iframe>
+
+
 ## ☎️ 연락하기 (Contact)
 * **Email:** chvk12@gmail.com
 * **Phone:** 010-4535-3356
