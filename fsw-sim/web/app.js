@@ -11,6 +11,8 @@ const els = {
   angleVal: document.getElementById("angleVal"),
   rateVal: document.getElementById("rateVal"),
   cmdTickVal: document.getElementById("cmdTickVal"),
+  propellantVal: document.getElementById("propellantVal"),
+  propellantBar: document.getElementById("propellantBar"),
   targetSlider: document.getElementById("targetSlider"),
   targetLabel: document.getElementById("targetLabel"),
   kpSlider: document.getElementById("kpSlider"),
@@ -56,6 +58,20 @@ function updateTelemetryUi(telemetry) {
   }
   if (els.cmdTickVal) {
     els.cmdTickVal.textContent = `${telemetry.thrusterCmd.toFixed(2)} / ${telemetry.tick}`;
+  }
+  if (els.propellantVal) {
+    els.propellantVal.textContent = `${telemetry.propellantPct.toFixed(1)}%`;
+  }
+  if (els.propellantBar) {
+    const pct = Math.max(0, Math.min(100, telemetry.propellantPct));
+    els.propellantBar.style.width = `${pct.toFixed(1)}%`;
+    if (pct <= 15) {
+      els.propellantBar.style.backgroundColor = "#ef4444";
+    } else if (pct <= 35) {
+      els.propellantBar.style.backgroundColor = "#f59e0b";
+    } else {
+      els.propellantBar.style.backgroundColor = "#38bdf8";
+    }
   }
 }
 
