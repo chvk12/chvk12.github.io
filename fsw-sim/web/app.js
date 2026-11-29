@@ -1,119 +1,150 @@
 import { SpacecraftFswEngine } from "../core/fswEngine.js";
 import { MODES } from "../core/stateMachine.js";
-import { renderSpacecraft } from "./renderer.js";
-
-const engine = new SpacecraftFswEngine({ dt: 0.02, maxSafeRate: 85 });
+import { AttitudeCanvasRenderer } from "./renderer.js";
 
 const canvas = document.getElementById("simCanvas");
-const ctx = canvas.getContext("2d");
+const renderer = new AttitudeCanvasRenderer(canvas);
+const engine = new SpacecraftFswEngine({ dt: 0.02, maxSafeRate: 85 });
 
-const modeBadge = document.getElementById("modeBadge");
-const angleVal = document.getElementById("angleVal");
-const targetVal = document.getElementById("targetVal");
-const rateVal = document.getElementById("rateVal");
-const thrusterVal = document.getElementById("thrusterVal");
-const tickVal = document.getElementById("tickVal");
-const logEl = document.getElementById("log");
+const els = {
+  modeBadge: document.getElementById("modeBadge"),
+  angleVal: document.getElementById("angleVal"),
+  rateVal: document.getElementById("rateVal"),
+  cmdTickVal: document.getElementById("cmdTickVal"),
+  targetSlider: document.getElementById("targetSlider"),
+  targetLabel: document.getElementById("targetLabel"),
+  kpSlider: document.getElementById("kpSlider"),
+  kpLabel: document.getElementById("kpLabel"),
+  logBox: document.getElementById("logBox"),
+  btnNominal: document.getElementById("btnNominal"),
+  btnSafe: document.getElementById("btnSafe"),
+  btnBoot: document.getElementById("btnBoot"),
+  btnDisturb: document.getElementById("btnDisturb"),
+  btnFault: document.getElementById("btnFault"),
+};
 
-const targetSlider = document.getElementById("targetSlider");
-const targetSliderLabel = document.getElementById("targetSliderLabel");
-const kpSlider = document.getElementById("kpSlider");
-const kpLabel = document.getElementById("kpLabel");
+const eventQueue = [];
 
-function appendLog(lines) {
-  if (!lines.length) return;
-  for (const line of lines) {
-    const div = document.createElement("div");
-    div.textContent = `[T+${String(engine.tick).padStart(5, "0")}] ${line}`;
-    logEl.appendChild(div);
+function pushEvents(events) {
+  for (const msg of events) {
+    const line = `[T+${String(engine.tick).padStart(4, "0")}] ${msg}`;
+    eventQueue.unshift(line);
   }
-  while (logEl.children.length > 120) {
-    logEl.removeChild(logEl.firstChild);
+  if (eventQueue.length > 80) {
+    eventQueue.length = 80;
   }
-  logEl.scrollTop = logEl.scrollHeight;
+  if (els.logBox) {
+    els.logBox.textContent = eventQueue.join("\n");
+  }
 }
 
-function updateUi(telemetry) {
-  modeBadge.textContent = telemetry.mode;
-  modeBadge.className = `badge mode-${telemetry.mode}`;
-  angleVal.textContent = `${telemetry.angleDeg.toFixed(1)}°`;
-  targetVal.textContent = `${telemetry.targetAngleDeg.toFixed(1)}°`;
-  rateVal.textContent = `${telemetry.rateDegPerSec.toFixed(1)} °/s`;
-  thrusterVal.textContent = telemetry.thrusterCmd.toFixed(2);
-  tickVal.textContent = String(telemetry.tick);
+function syncTargetUi(deg) {
+  if (els.targetSlider) els.targetSlider.value = String(deg);
+  if (els.targetLabel) els.targetLabel.textContent = `${deg}°`;
 }
 
-// 컨트롤 이벤트 바인딩
-targetSlider.addEventListener("input", (e) => {
-  const deg = Number(e.target.value);
-  targetSliderLabel.textContent = `${deg}°`;
-  const events = [];
-  engine.commandSetTarget(deg, events);
-  appendLog(events);
-});
+function updateTelemetryUi(telemetry) {
+  if (els.modeBadge) {
+    els.modeBadge.textContent = telemetry.mode;
+    els.modeBadge.className = `badge mode-${telemetry.mode}`;
+  }
+  if (els.angleVal) {
+    els.angleVal.textContent = `${telemetry.angleDeg.toFixed(1)}° / ${telemetry.targetAngleDeg.toFixed(1)}°`;
+  }
+  if (els.rateVal) {
+    els.rateVal.textContent = `${telemetry.rateDegPerSec.toFixed(1)} °/s`;
+  }
+  if (els.cmdTickVal) {
+    els.cmdTickVal.textContent = `${telemetry.thrusterCmd.toFixed(2)} / ${telemetry.tick}`;
+  }
+}
 
-document.querySelectorAll("button[data-target]").forEach((btn) => {
-  btn.addEventListener("click", () => {
-    const deg = Number(btn.dataset.target);
-    targetSlider.value = String(deg);
-    targetSliderLabel.textContent = `${deg}°`;
+function bindEvents() {
+  els.targetSlider?.addEventListener("input", (e) => {
+    const deg = Number(e.target.value);
+    syncTargetUi(deg);
     const events = [];
     engine.commandSetTarget(deg, events);
-    appendLog(events);
+    pushEvents(events);
   });
-});
 
-kpSlider.addEventListener("input", (e) => {
-  const kp = Number(e.target.value);
-  kpLabel.textContent = kp.toFixed(1);
-  engine.pid.kp = kp;
-});
+  document.querySelectorAll("[data-target]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const deg = Number(btn.dataset.target);
+      syncTargetUi(deg);
+      const events = [];
+      engine.commandSetTarget(deg, events);
+      pushEvents(events);
+    });
+  });
 
-document.getElementById("btnNominal").addEventListener("click", () => {
-  const events = [];
-  engine.commandSetMode(MODES.NOMINAL, events);
-  appendLog(events);
-});
+  els.kpSlider?.addEventListener("input", (e) => {
+    const kp = Number(e.target.value);
+    engine.pid.kp = kp;
+    if (els.kpLabel) els.kpLabel.textContent = kp.toFixed(1);
+  });
 
-document.getElementById("btnSafe").addEventListener("click", () => {
-  const events = [];
-  engine.commandSetMode(MODES.SAFE, events);
-  appendLog(events);
-});
+  els.btnNominal?.addEventListener("click", () => {
+    const events = [];
+    engine.commandSetMode(MODES.NOMINAL, events);
+    pushEvents(events);
+  });
 
-document.getElementById("btnReboot").addEventListener("click", () => {
-  const events = [];
-  engine.commandSetMode(MODES.BOOT, events);
-  appendLog(events);
-});
+  els.btnSafe?.addEventListener("click", () => {
+    const events = [];
+    engine.commandSetMode(MODES.SAFE, events);
+    pushEvents(events);
+  });
 
-document.getElementById("btnDisturbance").addEventListener("click", () => {
-  const events = [];
-  engine.injectDisturbance(45, events);
-  appendLog(events);
-});
+  els.btnBoot?.addEventListener("click", () => {
+    const events = [];
+    engine.commandSetMode(MODES.BOOT, events);
+    syncTargetUi(engine.targetAngleDeg);
+    pushEvents(events);
+  });
 
-document.getElementById("btnFault").addEventListener("click", () => {
-  const events = [];
-  engine.injectHighRateFault(events);
-  appendLog(events);
-});
+  els.btnDisturb?.addEventListener("click", () => {
+    const events = [];
+    engine.injectDisturbance(45, events);
+    pushEvents(events);
+  });
 
-// 50Hz 고정 주기 제어 루프 (20ms)
-let latestTelemetry = null;
-setInterval(() => {
-  const { telemetry, events } = engine.step();
-  latestTelemetry = telemetry;
-  appendLog(events);
-}, 20);
-
-// 화면 렌더링 루프
-function frame() {
-  if (latestTelemetry) {
-    updateUi(latestTelemetry);
-    renderSpacecraft(ctx, canvas.width, canvas.height, latestTelemetry);
-  }
-  requestAnimationFrame(frame);
+  els.btnFault?.addEventListener("click", () => {
+    const events = [];
+    engine.injectHighRateFault(events);
+    pushEvents(events);
+  });
 }
 
-requestAnimationFrame(frame);
+let lastTime = performance.now();
+let accumulator = 0;
+
+function loop(now) {
+  const frameDt = Math.min(0.1, (now - lastTime) / 1000);
+  lastTime = now;
+  accumulator += frameDt;
+
+  while (accumulator >= engine.dt) {
+    const { telemetry, events } = engine.step();
+    pushEvents(events);
+    updateTelemetryUi(telemetry);
+    accumulator -= engine.dt;
+  }
+
+  renderer.render({
+    mode: engine.sm.mode,
+    angleDeg: engine.angleDeg,
+    targetAngleDeg: engine.sm.mode === MODES.NOMINAL ? engine.targetAngleDeg : 0,
+    thrusterCmd: engine.thrusterCmd,
+  });
+
+  requestAnimationFrame(loop);
+}
+
+syncTargetUi(engine.targetAngleDeg);
+if (els.kpSlider && els.kpLabel) {
+  els.kpSlider.value = String(engine.pid.kp);
+  els.kpLabel.textContent = engine.pid.kp.toFixed(1);
+}
+bindEvents();
+requestAnimationFrame(loop);
