@@ -8,42 +8,32 @@ export const MODES = Object.freeze({
 export class ModeStateMachine {
   constructor(initialMode = MODES.BOOT) {
     this.mode = initialMode;
-    this.faultTicks = 0;
   }
 
   transition(nextMode, reason, events) {
-    if (this.mode === nextMode) return false;
+    if (this.mode === nextMode) return;
     const prev = this.mode;
     this.mode = nextMode;
-    if (nextMode === MODES.FAULT) {
-      this.faultTicks = 0;
-    }
     events.push(`[MODE] ${prev} -> ${nextMode} (${reason})`);
-    return true;
   }
 
   step({ rateDegPerSec, maxSafeRate, bootElapsedTicks, bootDurationTicks }, events) {
-    if (this.mode === MODES.BOOT) {
-      if (bootElapsedTicks >= bootDurationTicks) {
-        this.transition(MODES.SAFE, "부팅 자가점검 완료", events);
-      }
+    if (this.mode === MODES.BOOT && bootElapsedTicks >= bootDurationTicks) {
+      this.transition(MODES.SAFE, "초기 부팅 시퀀스 완료", events);
       return;
     }
 
     if (Math.abs(rateDegPerSec) > maxSafeRate && this.mode !== MODES.FAULT) {
       this.transition(
         MODES.FAULT,
-        `각속도 한계 초과 (${rateDegPerSec.toFixed(1)} °/s)`,
+        `허용 각속도(${maxSafeRate} °/s) 초과 (${rateDegPerSec.toFixed(1)} °/s)`,
         events
       );
       return;
     }
 
-    if (this.mode === MODES.FAULT) {
-      this.faultTicks += 1;
-      if (this.faultTicks >= 15 && Math.abs(rateDegPerSec) <= maxSafeRate * 0.7) {
-        this.transition(MODES.SAFE, "결함 격리 및 안정화 진입", events);
-      }
+    if (this.mode === MODES.FAULT && Math.abs(rateDegPerSec) <= maxSafeRate * 0.45) {
+      this.transition(MODES.SAFE, "각속도 안정화 -> SAFE 복귀", events);
     }
   }
 }
