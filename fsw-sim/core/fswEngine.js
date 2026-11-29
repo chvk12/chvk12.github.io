@@ -16,8 +16,8 @@ export class SpacecraftFswEngine {
     this.rateDegPerSec = 0;
     this.targetAngleDeg = 45;
     this.thrusterCmd = 0;
-    this.inertiaGain = 140; // 각가속도 스케일
-    this.damping = 0.35;    // 자연 감쇠
+    this.inertiaGain = 70; // 각가속도 스케일
+    this.damping = 0.8;    // 자연 감쇠
   }
 
   commandSetTarget(deg, events) {
