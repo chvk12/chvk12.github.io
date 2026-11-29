@@ -1,5 +1,5 @@
 export class AttitudePidController {
-  constructor({ kp = 1.4, ki = 0.05, kd = 0.85, maxCmd = 1.0 } = {}) {
+  constructor({ kp = 0.7, ki = 0.01, kd = 1.6, maxCmd = 1.0 } = {}) {
     this.kp = kp;
     this.ki = ki;
     this.kd = kd;
