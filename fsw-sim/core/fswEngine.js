@@ -5,7 +5,7 @@ export class SpacecraftFswEngine {
   constructor({ dt = 0.02, maxSafeRate = 85 } = {}) {
     this.dt = dt;
     this.maxSafeRate = maxSafeRate;
-    this.bootDurationTicks = 25; // 0.5s at 50Hz
+    this.bootDurationTicks = 25; // 50Hz 기준 0.5초
 
     this.sm = new ModeStateMachine(MODES.BOOT);
     this.pid = new AttitudePidController();
@@ -49,7 +49,9 @@ export class SpacecraftFswEngine {
 
   injectDisturbance(deltaRateDegPerSec, events) {
     this.rateDegPerSec += deltaRateDegPerSec;
-    events.push(`[FAULT-INJ] 외란 충격 주입 (${deltaRateDegPerSec > 0 ? "+" : ""}${deltaRateDegPerSec} °/s)`);
+    events.push(
+      `[FAULT-INJ] 외란 충격 주입 (${deltaRateDegPerSec > 0 ? "+" : ""}${deltaRateDegPerSec} °/s)`
+    );
   }
 
   injectHighRateFault(events) {
