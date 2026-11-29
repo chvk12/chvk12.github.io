@@ -206,3 +206,74 @@
         <h2 class="panel-title">우주선 자세 제어 OS 프로토타입</h2>
         <canvas id="simCanvas"></canvas>
       </section>
+
+      <section class="panel">
+        <div class="telemetry-grid">
+          <div class="metric-card">
+            <div class="metric-label">현재 모드</div>
+            <div class="metric-value"><span id="modeBadge" class="badge mode-BOOT">BOOT</span></div>
+          </div>
+          <div class="metric-card">
+            <div class="metric-label">현재 각도 / 목표 각도</div>
+            <div id="angleVal" class="metric-value">0.0° / 0.0°</div>
+          </div>
+          <div class="metric-card">
+            <div class="metric-label">각속도</div>
+            <div id="rateVal" class="metric-value">0.0 °/s</div>
+          </div>
+          <div class="metric-card">
+            <div class="metric-label">추력 명령 / Tick</div>
+            <div id="cmdTickVal" class="metric-value">0.00 / 0</div>
+          </div>
+        </div>
+
+        <div class="control-group">
+          <div class="control-row">
+            <label for="targetSlider">목표 각도:</label>
+            <span id="targetLabel">45°</span>
+          </div>
+          <input id="targetSlider" type="range" min="-180" max="180" step="1" value="45" />
+          <div class="btn-row">
+            <button type="button" data-target="0">0°</button>
+            <button type="button" data-target="45">45°</button>
+            <button type="button" data-target="90">90°</button>
+            <button type="button" data-target="-60">-60°</button>
+          </div>
+        </div>
+
+        <div class="control-group">
+          <div class="control-row">
+            <label for="kpSlider">Kp:</label>
+            <span id="kpLabel">1.4</span>
+          </div>
+          <input id="kpSlider" type="range" min="0.2" max="4.0" step="0.1" value="1.4" />
+        </div>
+
+        <div class="control-group">
+          <div class="control-row">
+            <span>모드 전환 및 결함(Fault) 주입</span>
+          </div>
+          <div class="btn-row">
+            <button id="btnNominal" type="button">NOMINAL 전환</button>
+            <button id="btnSafe" type="button">SAFE 전환</button>
+            <button id="btnBoot" type="button">BOOT 재시작</button>
+          </div>
+          <div class="btn-row">
+            <button id="btnDisturb" type="button" class="btn-danger">외란 충격(+45°/s)</button>
+            <button id="btnFault" type="button" class="btn-danger">고각속도 결함 유발</button>
+          </div>
+        </div>
+
+        <div class="control-group" style="margin-bottom: 0;">
+          <div class="control-row">
+            <span>이벤트 / 텔레메트리 로그</span>
+          </div>
+          <pre id="logBox"></pre>
+        </div>
+      </section>
+    </div>
+  </div>
+
+  <script type="module" src="./web/app.js"></script>
+</body>
+</html>
