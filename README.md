@@ -74,7 +74,6 @@
 
 ## 우주선 자세 제어 OS 프로토타입
 
-<iframe src="/fsw-sim/index.html" title="Spacecraft FSW Prototype" style="width:100%;height:680px;border:1px solid #334155;border-radius:10px;"></iframe>
-
+* [우주선 자세 제어 OS 프로토타입 열기](/fsw-sim/index.html)
 
 
