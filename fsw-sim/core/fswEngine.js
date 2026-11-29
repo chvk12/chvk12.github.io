@@ -21,7 +21,7 @@ export class SpacecraftFswEngine {
     this.bootElapsedTicks = 0;
     this.angleDeg = 0;
     this.rateDegPerSec = 0;
-    this.targetAngleDeg = 45;
+    this.targetAngleDeg = 0;
     this.thrusterCmd = 0;
 
     // 기체 동역학, 데드밴드 및 추진제 파라미터
